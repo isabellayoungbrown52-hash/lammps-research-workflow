@@ -1,0 +1,36 @@
+# Symmetric monatomic teaching slit. Units: angstrom, fs, kcal/mol.
+units real
+atom_style atomic
+boundary p p f
+region cell block 0 25.2 0 25.2 0 24 units box
+create_box 1 cell
+lattice sc 4.2 origin 0.5 0.5 0.857142857143
+region fill block INF INF INF INF 3 21 units box
+create_atoms 1 region fill
+mass 1 39.948
+
+pair_style lj/cut 8.5
+pair_coeff 1 1 0.238 3.4
+pair_modify shift yes
+fix walls all wall/lj93 zlo EDGE 0.40 3.4 8.5 zhi EDGE 0.40 3.4 8.5 units box
+fix_modify walls energy yes
+neighbor 1.0 bin
+neigh_modify every 1 delay 0 check yes
+
+velocity all create 150.0 842771 mom yes rot no dist gaussian
+timestep 2.0
+thermo_style custom step atoms temp pe ke etotal
+thermo 250
+thermo_modify lost error flush yes
+fix heat all nvt temp 150.0 150.0 200.0
+run 4000
+unfix heat
+fix free all nve
+run 1000
+
+# Start the measurement clock after warm-up and the short energy check.
+reset_timestep 0
+dump trj all custom 25 slit.dump id type x y z ix iy iz
+dump_modify trj sort id format float %.9g
+run 10000
+write_restart final.restart

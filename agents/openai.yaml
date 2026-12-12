@@ -1,0 +1,4 @@
+interface:
+  display_name: "LAMMPS 分子动力学"
+  short_description: "运行和续算液体、晶体、聚合物与界面模型，分析轨迹和构象"
+  default_prompt: "用 $lammps-research-workflow 查看当前项目，接着已有进度完成计算和轨迹分析，给出带单位的结果与复算命令。"

@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三号粒子的两次离开 · 界面分子动力学实验室</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f3;color:#123340;font:17px/1.72 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1120px,93%);margin:auto;padding:28px 0 66px}nav,.row,.controls,.numbers{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+nav{font-weight:700;color:#05766f;letter-spacing:1px;font-size:14px;border-bottom:1px solid #bccfca;padding-bottom:16px}a{color:#036960;text-underline-offset:4px}
+h1{font-size:clamp(25px,4.2vw,51px);letter-spacing:-.03em;line-height:1.27;margin:30px 0 12px}h2{font-size:26px;margin:0 0 10px}p{margin:6px 0 20px}
+.lab{border:1px solid #d4e0dc;background:white;border-radius:20px;padding:23px;margin:24px 0 35px}
+canvas{width:100%;height:310px;display:block;touch-action:pan-y;cursor:crosshair}
+button,select{font:inherit;font-weight:600;background:#e2f1ed;border:none;color:#075f56;border-radius:9px;padding:7px 15px;cursor:pointer}button:hover{background:#c9e9e2}
+button:focus-visible,select:focus-visible{outline:3px solid #e79149}#play{background:#08776e;color:white;min-width:97px}
+input[type=range]{accent-color:#00736a;flex:1;width:100px;cursor:pointer}
+.numbers{padding:15px 0 17px;border-top:1px solid #d4e0dc;margin-top:22px}
+.numbers div{flex:1;min-width:126px;font-size:14px;color:#405c65}.numbers b{display:block;font-size:29px;color:#143948}
+.small,small{color:#486572;font-size:15px}#hits{color:#a44217;font-weight:bold}#clock{min-width:85px;text-align:center}
+#status{font-weight:700;color:#05766f}#reset{background:none;text-decoration:underline}#events{margin:6px 0 16px;font-size:15px}
+.step{padding:4px 10px;background:#ffecdf;color:#9c3b10;margin:4px}
+.more{display:grid;grid-template-columns:1.25fr 1fr;gap:32px;align-items:center}
+video{aspect-ratio:16/9;width:100%;display:block;border-radius:15px;background:#123340}strong{color:#00645e}
+@media(max-width:720px){main{padding-top:18px}.more{grid-template-columns:1fr}.lab{padding:14px}body{font-size:16px}nav{font-size:12px;gap:8px}.controls{gap:8px;font-size:15px}.numbers b{font-size:24px}canvas{height:275px}button,select{padding:6px 10px}#clock,#play{min-width:auto}}
+</style>
+<main>
+<nav><span>INTERFACIAL MD　/　界面分子动力学</span><a href="https://github.com/isabellayoungbrown52-hash/lammps-research-workflow">图文教程与代码 ↗</a></nav>
+<h1>离开了两次，为什么只算一次访问？</h1>
+<p>跟随 3 号粒子走完 20 ps。进入<strong id="cutoff"> 4.5 Å </strong>以内 后到达 6 Å 算一次核心层离开。进入 6 Å 以内后，首次到达 10 Å 才结束这次界面访问。</p>
+<section class="lab" aria-label="粒子轨迹回放">
+<div class="controls"><label>粒子编号 <select id="pid"></select></label>
+<label>核心层上限 <select id="core"><option>3.5</option><option>4</option><option selected>4.5</option><option>5</option><option>5.5</option></select> Å</label>
+<button id="reset">恢复默认</button><span id="status"></span></div>
+<canvas id="plot" role="img" aria-label="选中粒子距下壁高度随时间变化，三条虚线表示边界"></canvas>
+<div class="row"><button id="play">回放</button><input id="seek" type="range" min="0" max="400" step="1" value="400" aria-label="选择轨迹帧"><output id="clock"></output></div>
+<div id="events"></div>
+<div id="hits"></div>
+<div class="numbers">
+<div>全体离开次数<b id="esc"></b></div><div>累计粒子·ps<b id="exposure"></b></div><div>次 / (100 粒子·ps)<b id="freq"></b></div><div>全体核心层占据<b id="pct"></b></div>
+</div>
+<div class="small">绿条表示界面访问，橙点标出离开时刻，灰线为尚未回放的路径。底部四项始终按 180 个粒子的完整 20 ps 统计，只随核心层上限改变。采样间隔 0.05 ps。全部数据来自随附的单原子教学模拟。</div>
+</section>
+<div class="more" id="movie">
+<video poster="trajectory.png" controls playsinline preload="metadata" aria-label="两次离开、一次访问，中文讲解，内嵌字幕" src="lesson.mp4"></video>
+<article><h2>用 2 分 24 秒看懂分母</h2>
+<p>前半段逐帧计数，后半段讲解累计时间、未结束的访问和水桥身份。视频内含中文合成旁白和字幕。</p>
+<p><a href="lesson.mp4" download>下载视频</a>　<a href="lesson.srt" download>下载字幕</a></p>
+<strong>自己试一次</strong>
+<p>把核心层上限从 4.5 Å 调到 4 Å。观察离开次数与归一化频次的变化方向，解释分母起了什么作用。</p>
+<a href="https://github.com/isabellayoungbrown52-hash/lammps-research-workflow/blob/main/references/03-events.md">查看计算过程和答案 →</a></article></div>
+</main>
+<script src="heights.js"></script>
+<script>
+const $=id=>document.getElementById(id),cv=$('plot'),cx=cv.getContext('2d')
+for(let id in heights)$('pid').add(new Option(id,id))
+$('pid').value=3
+let timer=null
+function scan(h,lo,hi,end=400){
+ let start=null,events=[]
+ for(let j=0;j<=end;j++){
+  if(start===null&&h[j]<lo)start=j
+  else if(start!==null&&h[j]>=hi){events.push([start,j]);start=null}
+ }
+ return {start,events}
+}
+const ps=i=>(i/20).toFixed(2)
+function show(){
+ const n=+$('seek').value,lo=+$('core').value,h=heights[$('pid').value]
+ const a=scan(h,lo,6,n),b=scan(h,6,10,n),all=scan(h,lo,6)
+ $('clock').textContent=ps(n)+' ps'
+ $('status').textContent='h = '+h[n].toFixed(2)+' Å'
+ $('hits').textContent='已离开 '+a.events.length+' 次　'+(b.start!==null?(b.start===0?'首帧已在界面内':'访问进行中，已持续 '+ps(n-b.start)+' ps'):'访问结束 '+b.events.length+' 次')
+ const visits=scan(h,6,10)
+ $('events').replaceChildren('跳到离开时刻 ')
+ for(const [,end] of all.events){
+  const btn=document.createElement('button');btn.textContent=ps(end)+' ps';btn.className='step'
+  btn.onclick=()=>seek(end);$('events').append(btn)
+ }
+ if(!all.events.length)$('events').append('无离开')
+ for(const [i,j] of visits.events)$('events').append('　'+(i===0?'首帧已在界面，结束于 '+ps(j)+' ps':'访问 '+ps(i)+'–'+ps(j)+' ps'))
+ if(visits.start!==null)$('events').append('　末帧仍在访问，右删失')
+ const w=cv.clientWidth,d=cv.clientHeight,r=window.devicePixelRatio||1
+ cv.width=w*r;cv.height=d*r;cx.scale(r,r)
+ const ymax=Math.max(14,Math.ceil(Math.max(...h)/2)*2)
+ const X=i=>37+(w-55)*i/400,Y=z=>d-38-z*(d-82)/ymax
+ function stroke(points,col,size=1,dash=[]){
+   cx.beginPath();cx.strokeStyle=col;cx.lineWidth=size;cx.setLineDash(dash)
+   points.forEach(([x,y],i)=>i?cx.lineTo(x,y):cx.moveTo(x,y));cx.stroke()
+ }
+ function text(x,y,v,col='#365563'){cx.font='13px system-ui';cx.fillStyle=col;cx.fillText(v,x,y)}
+ cx.fillStyle='#ffefdf';cx.fillRect(X(0),Y(lo),w-55,Y(0)-Y(lo))
+ text(0,23,'高度 / Å');text(w-70,23,'时间 / ps')
+ for(let v of [0,lo,6,10,ymax]){
+  let col=v===lo?'#b13e0e':v===6?'#00746a':'#547480'
+  stroke([[X(0),Y(v)],[X(400),Y(v)]],col,1,v?[5,4]:[])
+  text(4,Y(v)+4+(v===lo&&lo>5?9:v===6&&lo>5?-3:0),v,col)
+ }
+ for(let v of [0,5,10,15,20])text(X(20*v)-6,d-14,v)
+ const pts=h.map((z,j)=>[X(j),Y(z)])
+ stroke(pts,'#c2cece',2)
+ stroke(pts.slice(0,n+1),'#153949',2.6)
+ for(let [i,j] of [...b.events,...(b.start===null?[]:[[b.start,n]])])stroke([[X(i),Y(0)-5],[X(j),Y(0)-5]],'#00776e',5)
+ for(let i of [...a.events.map(x=>x[1]),n]){
+  cx.beginPath();cx.arc(X(i),Y(h[i]),i===n?5:4,0,Math.PI*2)
+  cx.fillStyle=i===n?'#e4611d':'#a83e0b';cx.fill()
+ }
+}
+function totals(){
+ $('cutoff').textContent=' '+$('core').value+' Å ';let count=0,ticks=0
+ const core=+$('core').value
+ for(const h of Object.values(heights)){
+  count+=scan(h,core,6).events.length
+  ticks+=h.slice(0,-1).filter(v=>v<core).length
+ }
+ $('esc').textContent=count;$('exposure').textContent=ps(ticks)
+ $('freq').textContent=ticks?(2000*count/ticks).toFixed(2):'—'
+ $('pct').textContent=(100*ticks/72000).toFixed(2)+'%'
+}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='回放'}
+function seek(i){stop();$('seek').value=i;show()}
+$('seek').oninput=()=>seek(+$('seek').value)
+$('core').onchange=()=>{stop();totals();show()}
+$('pid').onchange=()=>seek(400)
+$('reset').onclick=()=>{$('pid').value=3;$('core').value=4.5;totals();seek(400)}
+$('play').onclick=()=>{
+ if(timer)return stop()
+ if(+$('seek').value===400)seek(0)
+ $('play').textContent='暂停'
+ timer=setInterval(()=>{let i=+$('seek').value+1;$('seek').value=i;show();if(i>=400)stop()},40)
+}
+cv.onclick=e=>seek(Math.max(0,Math.min(400,Math.round((e.offsetX-37)*400/(cv.clientWidth-55)))))
+window.addEventListener('resize',show);totals();show()
+</script></html>
